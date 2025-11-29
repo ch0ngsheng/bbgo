@@ -12,89 +12,136 @@ import (
 	"github.com/c9s/bbgo/pkg/util/templateutil"
 )
 
+// PositionType 持仓类型
+// 用于表示持仓的方向和状态
 type PositionType string
 
 const (
-	PositionShort  = PositionType("Short")
-	PositionLong   = PositionType("Long")
+	// PositionShort 空头持仓
+	PositionShort = PositionType("Short")
+	// PositionLong 多头持仓
+	PositionLong = PositionType("Long")
+	// PositionClosed 已平仓
 	PositionClosed = PositionType("Closed")
 )
 
-// ExchangeFee stores the exchange fee rate
+// ExchangeFee 交易所手续费率
+// 存储交易所的挂单和吃单手续费率
 type ExchangeFee struct {
+	// MakerFeeRate 挂单手续费率
 	MakerFeeRate fixedpoint.Value
+	// TakerFeeRate 吃单手续费率
 	TakerFeeRate fixedpoint.Value
 }
 
-// PositionRisk stores the position risk data
+// PositionRisk 持仓风险数据
+// 存储持仓的风险相关信息，如杠杆、清算价格等
 type PositionRisk struct {
-	Leverage         fixedpoint.Value `json:"leverage,omitempty"`
+	// Leverage 杠杆倍数
+	Leverage fixedpoint.Value `json:"leverage,omitempty"`
+	// LiquidationPrice 清算价格
 	LiquidationPrice fixedpoint.Value `json:"liquidationPrice,omitempty"`
 
-	Symbol                 string               `json:"symbol,omitempty"`
-	PositionSide           PositionType         `json:"positionSide,omitempty"`
-	EntryPrice             fixedpoint.Value     `json:"entryPrice,omitempty"`
-	MarkPrice              fixedpoint.Value     `json:"markPrice,omitempty"`
-	BreakEvenPrice         fixedpoint.Value     `json:"breakEvenPrice,omitempty"`
-	PositionAmount         fixedpoint.Value     `json:"positionAmount,omitempty"`
-	UnrealizedPnL          fixedpoint.Value     `json:"unrealizedPnL,omitempty"`
-	Notional               fixedpoint.Value     `json:"notional,omitempty"`
-	InitialMargin          fixedpoint.Value     `json:"initialMargin,omitempty"`
-	MaintMargin            fixedpoint.Value     `json:"maintMargin,omitempty"`
-	PositionInitialMargin  fixedpoint.Value     `json:"positionInitialMargin,omitempty"`
-	OpenOrderInitialMargin fixedpoint.Value     `json:"openOrderInitialMargin,omitempty"`
-	Adl                    fixedpoint.Value     `json:"adl,omitempty"`
-	MarginAsset            string               `json:"marginAsset,omitempty"`
-	UpdateTime             MillisecondTimestamp `json:"updateTime,omitempty"`
+	// Symbol 交易对符号
+	Symbol string `json:"symbol,omitempty"`
+	// PositionSide 持仓方向（多头或空头）
+	PositionSide PositionType `json:"positionSide,omitempty"`
+	// EntryPrice 入场价格
+	EntryPrice fixedpoint.Value `json:"entryPrice,omitempty"`
+	// MarkPrice 标记价格
+	MarkPrice fixedpoint.Value `json:"markPrice,omitempty"`
+	// BreakEvenPrice 盈亏平衡价格
+	BreakEvenPrice fixedpoint.Value `json:"breakEvenPrice,omitempty"`
+	// PositionAmount 持仓数量
+	PositionAmount fixedpoint.Value `json:"positionAmount,omitempty"`
+	// UnrealizedPnL 未实现盈亏
+	UnrealizedPnL fixedpoint.Value `json:"unrealizedPnL,omitempty"`
+	// Notional 持仓名义价值
+	Notional fixedpoint.Value `json:"notional,omitempty"`
+	// InitialMargin 初始保证金
+	InitialMargin fixedpoint.Value `json:"initialMargin,omitempty"`
+	// MaintMargin 维持保证金
+	MaintMargin fixedpoint.Value `json:"maintMargin,omitempty"`
+	// PositionInitialMargin 持仓初始保证金
+	PositionInitialMargin fixedpoint.Value `json:"positionInitialMargin,omitempty"`
+	// OpenOrderInitialMargin 开仓订单初始保证金
+	OpenOrderInitialMargin fixedpoint.Value `json:"openOrderInitialMargin,omitempty"`
+	// Adl 自动减仓等级
+	Adl fixedpoint.Value `json:"adl,omitempty"`
+	// MarginAsset 保证金资产
+	MarginAsset string `json:"marginAsset,omitempty"`
+	// UpdateTime 更新时间
+	UpdateTime MillisecondTimestamp `json:"updateTime,omitempty"`
 }
 
-// Position stores the position data
+// Position 持仓数据
+// 存储持仓的完整信息，包括数量、成本、盈亏等
 type Position struct {
-	Symbol        string `json:"symbol" db:"symbol"`
-	BaseCurrency  string `json:"baseCurrency" db:"base"`
+	// Symbol 交易对符号
+	Symbol string `json:"symbol" db:"symbol"`
+	// BaseCurrency 基础货币
+	BaseCurrency string `json:"baseCurrency" db:"base"`
+	// QuoteCurrency 计价货币
 	QuoteCurrency string `json:"quoteCurrency" db:"quote"`
 
+	// Market 交易市场信息
 	Market Market `json:"market,omitempty"`
 
-	Base        fixedpoint.Value `json:"base" db:"base"`
-	Quote       fixedpoint.Value `json:"quote" db:"quote"`
+	// Base 基础货币数量（正数表示多头，负数表示空头）
+	Base fixedpoint.Value `json:"base" db:"base"`
+	// Quote 计价货币数量
+	Quote fixedpoint.Value `json:"quote" db:"quote"`
+	// AverageCost 平均成本价格
 	AverageCost fixedpoint.Value `json:"averageCost" db:"average_cost"`
 
-	FeeRate          *ExchangeFee                 `json:"feeRate,omitempty"`
+	// FeeRate 手续费率（当前使用的）
+	FeeRate *ExchangeFee `json:"feeRate,omitempty"`
+	// ExchangeFeeRates 各交易所的手续费率映射表
 	ExchangeFeeRates map[ExchangeName]ExchangeFee `json:"exchangeFeeRates"`
 
-	// TotalFee stores the fee currency -> total fee quantity
+	// TotalFee 总手续费，以手续费币种为键存储总手续费数量
 	TotalFee map[string]fixedpoint.Value `json:"totalFee" db:"-"`
 
-	// FeeAverageCosts stores the fee currency -> average cost of the fee
-	// e.g. BNB -> 341.0
+	// FeeAverageCosts 手续费平均成本，以手续费币种为键存储平均成本
+	// 例如：BNB -> 341.0
 	FeeAverageCosts map[string]fixedpoint.Value `json:"feeAverageCosts" db:"-"`
 
-	OpenedAt  time.Time `json:"openedAt,omitempty" db:"-"`
+	// OpenedAt 持仓开启时间（不存储到数据库）
+	OpenedAt time.Time `json:"openedAt,omitempty" db:"-"`
+	// ChangedAt 持仓变更时间
 	ChangedAt time.Time `json:"changedAt,omitempty" db:"changed_at"`
 
-	Strategy           string `json:"strategy,omitempty" db:"strategy"`
+	// Strategy 策略名称
+	Strategy string `json:"strategy,omitempty" db:"strategy"`
+	// StrategyInstanceID 策略实例 ID
 	StrategyInstanceID string `json:"strategyInstanceID,omitempty" db:"strategy_instance_id"`
 
+	// AccumulatedProfit 累计盈亏
 	AccumulatedProfit fixedpoint.Value `json:"accumulatedProfit,omitempty" db:"accumulated_profit"`
 
-	// closing is a flag for marking this position is closing
+	// closing 平仓标志，标记该持仓是否正在平仓
 	closing bool
 
 	sync.Mutex
 
-	// Modify position callbacks
+	// modifyCallbacks 持仓修改回调函数列表
+	// 当持仓被修改时，会调用这些回调函数
 	modifyCallbacks []func(baseQty fixedpoint.Value, quoteQty fixedpoint.Value, price fixedpoint.Value)
 
-	// ttl is the ttl to keep in persistence
+	// ttl 持久化保存的生存时间
 	ttl time.Duration
 }
 
+// PositionKey 持仓键
+// 用于唯一标识一个持仓（交易对 + 方向）
 type PositionKey struct {
+	// Symbol 交易对符号
 	Symbol string
-	Side   PositionType
+	// Side 持仓方向
+	Side PositionType
 }
 
+// NewPositionKey 创建新的持仓键
 func NewPositionKey(symbol string, side PositionType) PositionKey {
 	return PositionKey{
 		Symbol: symbol,
@@ -102,6 +149,8 @@ func NewPositionKey(symbol string, side PositionType) PositionKey {
 	}
 }
 
+// SetTTL 设置持仓的生存时间
+// 用于控制持仓在持久化存储中的保存时间
 func (s *Position) SetTTL(ttl time.Duration) {
 	if ttl.Nanoseconds() <= 0 {
 		return
@@ -109,10 +158,13 @@ func (s *Position) SetTTL(ttl time.Duration) {
 	s.ttl = ttl
 }
 
+// Expiration 返回持仓的过期时间
 func (s *Position) Expiration() time.Duration {
 	return s.ttl
 }
 
+// CsvHeader 返回 CSV 文件的表头
+// 用于导出持仓数据到 CSV 文件
 func (p *Position) CsvHeader() []string {
 	return []string{
 		"symbol",
@@ -124,6 +176,8 @@ func (p *Position) CsvHeader() []string {
 	}
 }
 
+// CsvRecords 返回持仓的 CSV 记录行
+// 将持仓数据转换为 CSV 格式的字符串数组
 func (p *Position) CsvRecords() [][]string {
 	if p.AverageCost.IsZero() && p.Base.IsZero() {
 		return nil
@@ -141,7 +195,8 @@ func (p *Position) CsvRecords() [][]string {
 	}
 }
 
-// NewProfit generates the profit object from the current position
+// NewProfit 从当前持仓生成盈亏对象
+// 根据交易记录和盈亏金额创建盈亏对象
 func (p *Position) NewProfit(trade Trade, profit, netProfit fixedpoint.Value) Profit {
 	return Profit{
 		Symbol:        p.Symbol,
@@ -180,15 +235,17 @@ func (p *Position) NewProfit(trade Trade, profit, netProfit fixedpoint.Value) Pr
 	}
 }
 
-// ROI -- Return on investment (ROI) is a performance measure used to evaluate the efficiency or profitability of an investment
-// or compare the efficiency of a number of different investments.
-// ROI tries to directly measure the amount of return on a particular investment, relative to the investment's cost.
+// ROI 返回投资回报率（Return on Investment）
+// ROI 是用于评估投资效率或盈利能力的绩效指标，或比较不同投资的效率
+// ROI 试图直接衡量特定投资的回报金额相对于投资成本的比例
 func (p *Position) ROI(price fixedpoint.Value) fixedpoint.Value {
 	unrealizedProfit := p.UnrealizedProfit(price)
 	cost := p.AverageCost.Mul(p.Base.Abs())
 	return unrealizedProfit.Div(cost)
 }
 
+// NewMarketCloseOrder 创建市价平仓订单
+// 根据指定的百分比创建市价平仓订单，用于部分或全部平仓
 func (p *Position) NewMarketCloseOrder(percentage fixedpoint.Value) *SubmitOrder {
 	base := p.GetBase()
 
@@ -219,7 +276,8 @@ func (p *Position) NewMarketCloseOrder(percentage fixedpoint.Value) *SubmitOrder
 	}
 }
 
-// IsDust checks if the position is dust, the first argument is the price to calculate the dust quantity
+// IsDust 检查持仓是否为"灰尘持仓"（价值过小的持仓）
+// 第一个参数是用于计算灰尘数量的价格，如果不提供则使用平均成本
 func (p *Position) IsDust(a ...fixedpoint.Value) bool {
 	price := p.AverageCost
 	if len(a) > 0 {
@@ -230,6 +288,8 @@ func (p *Position) IsDust(a ...fixedpoint.Value) bool {
 	return p.Market.IsDustQuantity(base, price)
 }
 
+// GetAverageCost 获取平均成本价格
+// 线程安全，使用互斥锁保护
 func (p *Position) GetAverageCost() (averageCost fixedpoint.Value) {
 	p.Lock()
 	averageCost = p.AverageCost
@@ -237,8 +297,9 @@ func (p *Position) GetAverageCost() (averageCost fixedpoint.Value) {
 	return averageCost
 }
 
-// GetBase locks the mutex and return the base quantity
-// The base quantity can be negative
+// GetBase 获取基础货币数量
+// 线程安全，使用互斥锁保护
+// 基础货币数量可以为负数（负数表示空头持仓）
 func (p *Position) GetBase() (base fixedpoint.Value) {
 	p.Lock()
 	base = p.Base
@@ -246,7 +307,8 @@ func (p *Position) GetBase() (base fixedpoint.Value) {
 	return base
 }
 
-// GetBaseAndAverageCost locks the mutex and return the base quantity and average cost
+// GetBaseAndAverageCost 获取基础货币数量和平均成本
+// 线程安全，使用互斥锁保护，一次性获取两个值
 func (p *Position) GetBaseAndAverageCost() (base fixedpoint.Value, averageCost fixedpoint.Value) {
 	p.Lock()
 	defer p.Unlock()
@@ -256,13 +318,15 @@ func (p *Position) GetBaseAndAverageCost() (base fixedpoint.Value, averageCost f
 	return
 }
 
-// GetQuantity calls GetBase() and then convert the number into a positive number
-// that could be treated as a quantity.
+// GetQuantity 获取持仓数量（绝对值）
+// 调用 GetBase() 然后将数值转换为正数，作为数量处理
 func (p *Position) GetQuantity() fixedpoint.Value {
 	base := p.GetBase()
 	return base.Abs()
 }
 
+// UnrealizedProfit 计算未实现盈亏
+// 根据当前价格计算持仓的未实现盈亏
 func (p *Position) UnrealizedProfit(price fixedpoint.Value) fixedpoint.Value {
 	quantity := p.GetBase().Abs()
 
@@ -275,17 +339,22 @@ func (p *Position) UnrealizedProfit(price fixedpoint.Value) fixedpoint.Value {
 	return fixedpoint.Zero
 }
 
+// OnModify 注册持仓修改回调函数
+// 当持仓被修改时，会调用注册的回调函数
 func (p *Position) OnModify(cb func(baseQty fixedpoint.Value, quoteQty fixedpoint.Value, price fixedpoint.Value)) {
 	p.modifyCallbacks = append(p.modifyCallbacks, cb)
 }
 
+// EmitModify 触发持仓修改事件
+// 调用所有注册的修改回调函数
 func (p *Position) EmitModify(baseQty fixedpoint.Value, quoteQty fixedpoint.Value, price fixedpoint.Value) {
 	for _, cb := range p.modifyCallbacks {
 		cb(baseQty, quoteQty, price)
 	}
 }
 
-// ModifyBase modifies position base quantity with `qty`
+// ModifyBase 修改持仓的基础货币数量
+// 更新基础货币数量并触发修改事件
 func (p *Position) ModifyBase(qty fixedpoint.Value) error {
 	p.Base = qty
 
@@ -294,7 +363,8 @@ func (p *Position) ModifyBase(qty fixedpoint.Value) error {
 	return nil
 }
 
-// ModifyQuote modifies position quote quantity with `qty`
+// ModifyQuote 修改持仓的计价货币数量
+// 更新计价货币数量并触发修改事件
 func (p *Position) ModifyQuote(qty fixedpoint.Value) error {
 	p.Quote = qty
 
@@ -303,7 +373,8 @@ func (p *Position) ModifyQuote(qty fixedpoint.Value) error {
 	return nil
 }
 
-// ModifyAverageCost modifies position average cost with `price`
+// ModifyAverageCost 修改持仓的平均成本
+// 更新平均成本价格并触发修改事件
 func (p *Position) ModifyAverageCost(price fixedpoint.Value) error {
 	p.AverageCost = price
 
@@ -312,35 +383,48 @@ func (p *Position) ModifyAverageCost(price fixedpoint.Value) error {
 	return nil
 }
 
+// FuturesPosition 合约持仓数据
+// 用于合约交易的持仓信息
 type FuturesPosition struct {
-	Symbol        string `json:"symbol"`
-	BaseCurrency  string `json:"baseCurrency"`
+	// Symbol 交易对符号
+	Symbol string `json:"symbol"`
+	// BaseCurrency 基础货币
+	BaseCurrency string `json:"baseCurrency"`
+	// QuoteCurrency 计价货币
 	QuoteCurrency string `json:"quoteCurrency"`
 
+	// Market 交易市场信息
 	Market Market `json:"market"`
 
-	Base        fixedpoint.Value `json:"base"`
-	Quote       fixedpoint.Value `json:"quote"`
+	// Base 基础货币数量
+	Base fixedpoint.Value `json:"base"`
+	// Quote 计价货币数量
+	Quote fixedpoint.Value `json:"quote"`
+	// AverageCost 平均成本价格
 	AverageCost fixedpoint.Value `json:"averageCost"`
 
-	FeeRate          *ExchangeFee                 `json:"feeRate,omitempty"`
+	// FeeRate 手续费率（当前使用的）
+	FeeRate *ExchangeFee `json:"feeRate,omitempty"`
+	// ExchangeFeeRates 各交易所的手续费率映射表
 	ExchangeFeeRates map[ExchangeName]ExchangeFee `json:"exchangeFeeRates"`
 
-	// Futures data fields
+	// 合约数据字段
 	// -------------------
-	// Isolated margin mode
+	// Isolated 是否为逐仓保证金模式
 	Isolated bool `json:"isolated"`
 
-	// UpdateTime is the time when the position is updated
+	// UpdateTime 持仓更新时间（Unix 时间戳）
 	UpdateTime int64 `json:"updateTime"`
 
-	// PositionSide is the position side
+	// PositionSide 持仓方向（多头或空头）
 	PositionSide PositionType `json:"positionSide"`
 
-	// PositionRisk stores the position risk data
+	// PositionRisk 持仓风险数据
 	PositionRisk *PositionRisk
 }
 
+// NewPositionFromMarket 从市场信息创建新的持仓对象
+// 使用市场信息初始化持仓的基本字段
 func NewPositionFromMarket(market Market) *Position {
 	if len(market.BaseCurrency) == 0 || len(market.QuoteCurrency) == 0 {
 		panic("logical exception: missing market information, base currency or quote currency is empty")
@@ -358,6 +442,8 @@ func NewPositionFromMarket(market Market) *Position {
 	}
 }
 
+// NewPosition 创建新的持仓对象
+// 指定交易对符号、基础货币和计价货币
 func NewPosition(symbol, base, quote string) *Position {
 	return &Position{
 		Symbol:        symbol,
@@ -370,6 +456,8 @@ func NewPosition(symbol, base, quote string) *Position {
 	}
 }
 
+// addTradeFee 添加交易手续费
+// 累加指定币种的手续费
 func (p *Position) addTradeFee(trade Trade) {
 	if p.TotalFee == nil {
 		p.TotalFee = make(map[string]fixedpoint.Value)
@@ -377,6 +465,8 @@ func (p *Position) addTradeFee(trade Trade) {
 	p.TotalFee[trade.FeeCurrency] = p.TotalFee[trade.FeeCurrency].Add(trade.Fee)
 }
 
+// Reset 重置持仓
+// 清空所有持仓数据，包括数量、成本、手续费等
 func (p *Position) Reset() {
 	p.Lock()
 	defer p.Unlock()
@@ -387,10 +477,14 @@ func (p *Position) Reset() {
 	p.TotalFee = make(map[string]fixedpoint.Value)
 }
 
+// SetFeeRate 设置手续费率
+// 设置当前使用的手续费率
 func (p *Position) SetFeeRate(exchangeFee ExchangeFee) {
 	p.FeeRate = &exchangeFee
 }
 
+// SetExchangeFeeRate 设置指定交易所的手续费率
+// 为特定交易所设置手续费率
 func (p *Position) SetExchangeFeeRate(ex ExchangeName, exchangeFee ExchangeFee) {
 	if p.ExchangeFeeRates == nil {
 		p.ExchangeFeeRates = make(map[ExchangeName]ExchangeFee)
@@ -399,26 +493,38 @@ func (p *Position) SetExchangeFeeRate(ex ExchangeName, exchangeFee ExchangeFee) 
 	p.ExchangeFeeRates[ex] = exchangeFee
 }
 
+// SetFeeAverageCost 设置手续费的平均成本
+// 为指定币种设置手续费的平均成本价格
 func (p *Position) SetFeeAverageCost(currency string, cost fixedpoint.Value) {
 	p.FeeAverageCosts[currency] = cost
 }
 
+// IsShort 检查是否为空头持仓
+// 基础货币数量为负数表示空头
 func (p *Position) IsShort() bool {
 	return p.Base.Sign() < 0
 }
 
+// IsLong 检查是否为多头持仓
+// 基础货币数量为正数表示多头
 func (p *Position) IsLong() bool {
 	return p.Base.Sign() > 0
 }
 
+// IsClosed 检查持仓是否已平仓
+// 基础货币数量为零表示已平仓
 func (p *Position) IsClosed() bool {
 	return p.Base.Sign() == 0
 }
 
+// IsOpened 检查持仓是否已开启
+// 持仓未平仓且不是灰尘持仓时返回 true
 func (p *Position) IsOpened(currentPrice fixedpoint.Value) bool {
 	return !p.IsClosed() && !p.IsDust(currentPrice)
 }
 
+// Type 返回持仓类型
+// 根据基础货币数量的符号返回多头、空头或已平仓
 func (p *Position) Type() PositionType {
 	if p.Base.Sign() > 0 {
 		return PositionLong
@@ -428,6 +534,8 @@ func (p *Position) Type() PositionType {
 	return PositionClosed
 }
 
+// Side 返回持仓方向（交易方向）
+// 多头返回买入，空头返回卖出，已平仓返回无方向
 func (p *Position) Side() SideType {
 	b := p.GetBase()
 	if b.Sign() > 0 {
@@ -439,6 +547,8 @@ func (p *Position) Side() SideType {
 	return SideTypeNone
 }
 
+// SlackAttachment 返回持仓的 Slack 消息附件格式
+// 用于在 Slack 中展示持仓信息
 func (p *Position) SlackAttachment() slack.Attachment {
 	p.Lock()
 	defer p.Unlock()
@@ -506,6 +616,8 @@ func (p *Position) SlackAttachment() slack.Attachment {
 	}
 }
 
+// PlainText 返回持仓的纯文本表示
+// 用于 Telegram 等消息平台的消息格式
 func (p *Position) PlainText() (msg string) {
 	posType := p.Type()
 	msg = fmt.Sprintf("%s Position %s: average cost = %v, base = %v, quote = %v, opened at %s",
@@ -526,6 +638,8 @@ func (p *Position) PlainText() (msg string) {
 	return msg
 }
 
+// String 返回持仓的字符串表示
+// 用于控制台输出和日志记录
 func (p *Position) String() string {
 	return fmt.Sprintf("POSITION %s: average cost = %v, base = %v, quote = %v, opened at %s",
 		p.Symbol,
@@ -536,7 +650,8 @@ func (p *Position) String() string {
 	)
 }
 
-// BindStream binds the trade update callback and update the position
+// BindStream 绑定交易流更新回调并更新持仓
+// 当收到交易更新时，自动更新持仓信息
 func (p *Position) BindStream(stream Stream) {
 	stream.OnTradeUpdate(func(trade Trade) {
 		if p.Symbol == trade.Symbol {
@@ -545,6 +660,8 @@ func (p *Position) BindStream(stream Stream) {
 	})
 }
 
+// SetClosing 设置平仓标志
+// 返回是否成功设置（如果已经是平仓状态且再次设置为平仓，则返回 false）
 func (p *Position) SetClosing(c bool) bool {
 	p.Lock()
 	defer p.Unlock()
@@ -557,6 +674,8 @@ func (p *Position) SetClosing(c bool) bool {
 	return true
 }
 
+// IsClosing 检查持仓是否正在平仓
+// 线程安全
 func (p *Position) IsClosing() (c bool) {
 	p.Lock()
 	c = p.closing
@@ -564,6 +683,8 @@ func (p *Position) IsClosing() (c bool) {
 	return c
 }
 
+// AddTrades 批量添加交易记录到持仓
+// 返回总盈亏金额、总净盈亏和是否产生盈亏
 func (p *Position) AddTrades(trades []Trade) (fixedpoint.Value, fixedpoint.Value, bool) {
 	var totalProfitAmount, totalNetProfit fixedpoint.Value
 	for _, trade := range trades {
@@ -576,6 +697,8 @@ func (p *Position) AddTrades(trades []Trade) (fixedpoint.Value, fixedpoint.Value
 	return totalProfitAmount, totalNetProfit, !totalProfitAmount.IsZero()
 }
 
+// calculateFeeInQuote 计算手续费在计价货币中的价值
+// 根据手续费币种和手续费率计算手续费的价值
 func (p *Position) calculateFeeInQuote(td Trade) fixedpoint.Value {
 	var quoteQuantity = td.QuoteQuantity
 
@@ -604,6 +727,9 @@ func (p *Position) calculateFeeInQuote(td Trade) fixedpoint.Value {
 	return fixedpoint.Zero
 }
 
+// AddTrade 添加交易记录到持仓
+// 根据交易方向更新持仓数量、成本和盈亏
+// 返回盈亏金额、净盈亏和是否产生盈亏
 func (p *Position) AddTrade(td Trade) (profit fixedpoint.Value, netProfit fixedpoint.Value, madeProfit bool) {
 	price := td.Price
 	quantity := td.Quantity
@@ -740,12 +866,16 @@ func (p *Position) AddTrade(td Trade) (profit fixedpoint.Value, netProfit fixedp
 	return fixedpoint.Zero, fixedpoint.Zero, false
 }
 
+// UpdateMetrics 更新持仓指标
+// 线程安全，更新 Prometheus 指标
 func (p *Position) UpdateMetrics() {
 	p.Lock()
 	p.updateMetrics()
 	p.Unlock()
 }
 
+// updateMetrics 内部方法，更新持仓指标
+// 只有当持仓定义了策略 ID 时才更新指标
 func (p *Position) updateMetrics() {
 	// update the position metrics only if the position defines the strategy ID
 	if p.StrategyInstanceID == "" || p.Strategy == "" {

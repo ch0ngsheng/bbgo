@@ -13,35 +13,49 @@ import (
 	currency2 "github.com/c9s/bbgo/pkg/types/currency"
 )
 
+// PriceMap 价格映射表，以交易对符号为键
 type PriceMap map[string]fixedpoint.Value
 
+// Balance 余额结构体
+// 表示某个货币的余额信息，包括可用余额、锁定余额、借贷等
 type Balance struct {
-	Currency  string           `json:"currency"`
+	// Currency 货币名称，如 BTC、ETH、USDT 等
+	Currency string `json:"currency"`
+	// Available 可用余额，可以用于交易的金额
 	Available fixedpoint.Value `json:"available"`
-	Locked    fixedpoint.Value `json:"locked,omitempty"`
+	// Locked 锁定余额，已用于订单但尚未成交的金额
+	Locked fixedpoint.Value `json:"locked,omitempty"`
 
-	// margin related fields
+	// 保证金相关字段
+	// Borrowed 已借贷金额
 	Borrowed fixedpoint.Value `json:"borrowed,omitempty"`
+	// Interest 应计利息
 	Interest fixedpoint.Value `json:"interest,omitempty"`
 
-	// credit related fields
-	// long available in base currency amount for credit account
+	// 信用账户相关字段
+	// LongAvailableCredit 信用账户的多头可用额度（基础货币数量）
 	LongAvailableCredit fixedpoint.Value `json:"longAvailableCredit,omitempty"`
-	// short available in base currency amount for credit account
+	// ShortAvailableCredit 信用账户的空头可用额度（基础货币数量）
 	ShortAvailableCredit fixedpoint.Value `json:"shortAvailableCredit,omitempty"`
 
-	// NetAsset = (Available + Locked) - Borrowed - Interest
+	// NetAsset 净资产
+	// 净资产 = (可用余额 + 锁定余额) - 借贷 - 利息
 	NetAsset fixedpoint.Value `json:"net,omitempty"`
 
+	// MaxWithdrawAmount 最大可提现金额
 	MaxWithdrawAmount fixedpoint.Value `json:"maxWithdrawAmount,omitempty"`
 }
 
+// NewBalance 创建新的余额对象
+// 指定货币和可用余额
 func NewBalance(currency string, aval fixedpoint.Value) Balance {
 	b := NewZeroBalance(currency)
 	b.Available = aval
 	return b
 }
 
+// NewZeroBalance 创建零余额对象
+// 所有字段都初始化为零
 func NewZeroBalance(currency string) Balance {
 	return Balance{
 		Currency:             currency,
@@ -56,6 +70,8 @@ func NewZeroBalance(currency string) Balance {
 	}
 }
 
+// Add 将两个余额相加
+// 累加可用余额、锁定余额、借贷、利息等字段
 func (b Balance) Add(b2 Balance) Balance {
 	var newB = b
 	newB.Available = b.Available.Add(b2.Available)
@@ -73,11 +89,13 @@ func (b Balance) Add(b2 Balance) Balance {
 	return newB
 }
 
+// Total 返回总余额（可用余额 + 锁定余额）
 func (b Balance) Total() fixedpoint.Value {
 	return b.Available.Add(b.Locked)
 }
 
-// Net returns the net asset value (total - debt)
+// Net 返回净资产值（总余额 - 债务）
+// 如果 NetAsset 字段已设置，则直接返回；否则计算总余额减去债务
 func (b Balance) Net() fixedpoint.Value {
 	if !b.NetAsset.IsZero() {
 		return b.NetAsset
@@ -86,10 +104,13 @@ func (b Balance) Net() fixedpoint.Value {
 	return b.Total().Sub(b.Debt())
 }
 
+// Debt 返回债务总额（借贷 + 利息）
 func (b Balance) Debt() fixedpoint.Value {
 	return b.Borrowed.Add(b.Interest)
 }
 
+// ValueString 返回余额的字符串表示
+// 包含净资产、锁定余额、借贷等信息
 func (b Balance) ValueString() (o string) {
 	o = b.Net().String()
 
@@ -104,6 +125,8 @@ func (b Balance) ValueString() (o string) {
 	return o
 }
 
+// String 返回余额的详细字符串表示
+// 用于日志输出和调试
 func (b Balance) String() (o string) {
 	o = fmt.Sprintf("%s: %s", b.Currency, b.Available.String())
 
@@ -123,16 +146,23 @@ func (b Balance) String() (o string) {
 	return o
 }
 
+// BalanceSnapshot 余额快照
+// 用于记录某个时间点的账户余额状态
 type BalanceSnapshot struct {
+	// Balances 余额映射表
 	Balances BalanceMap `json:"balances"`
-	Session  string     `json:"session"`
-	Time     time.Time  `json:"time"`
+	// Session 会话标识
+	Session string `json:"session"`
+	// Time 快照时间
+	Time time.Time `json:"time"`
 }
 
+// CsvHeader 返回 CSV 文件的表头
 func (m BalanceSnapshot) CsvHeader() []string {
 	return []string{"time", "session", "currency", "available", "locked", "borrowed"}
 }
 
+// CsvRecords 返回余额快照的 CSV 记录行
 func (m BalanceSnapshot) CsvRecords() [][]string {
 	var records [][]string
 
@@ -150,8 +180,11 @@ func (m BalanceSnapshot) CsvRecords() [][]string {
 	return records
 }
 
+// BalanceMap 余额映射表，以货币名称为键
 type BalanceMap map[string]Balance
 
+// NotZero 返回所有非零余额的映射表
+// 过滤掉总余额、债务和净资产都为零的余额
 func (m BalanceMap) NotZero() BalanceMap {
 	bm := make(BalanceMap)
 	for c, b := range m {
@@ -164,6 +197,8 @@ func (m BalanceMap) NotZero() BalanceMap {
 	return bm
 }
 
+// Debts 返回所有有债务的余额映射表
+// 包含借贷或利息大于零的余额
 func (m BalanceMap) Debts() BalanceMap {
 	bm := make(BalanceMap)
 	for c, b := range m {
@@ -174,6 +209,7 @@ func (m BalanceMap) Debts() BalanceMap {
 	return bm
 }
 
+// Currencies 返回余额映射表中所有的货币名称列表
 func (m BalanceMap) Currencies() (currencies []string) {
 	for _, b := range m {
 		currencies = append(currencies, b.Currency)
@@ -181,6 +217,8 @@ func (m BalanceMap) Currencies() (currencies []string) {
 	return currencies
 }
 
+// Add 将两个余额映射表相加
+// 相同货币的余额会累加，返回新的余额映射表
 func (m BalanceMap) Add(bm BalanceMap) BalanceMap {
 	var total = m.Copy()
 	for _, b := range bm {
@@ -195,6 +233,7 @@ func (m BalanceMap) Add(bm BalanceMap) BalanceMap {
 	return total
 }
 
+// String 返回余额映射表的字符串表示
 func (m BalanceMap) String() string {
 	var ss []string
 	for _, b := range m {
@@ -204,6 +243,8 @@ func (m BalanceMap) String() string {
 	return "BalanceMap[" + strings.Join(ss, ", ") + "]"
 }
 
+// Copy 复制余额映射表
+// 返回余额映射表的深拷贝
 func (m BalanceMap) Copy() (d BalanceMap) {
 	d = make(BalanceMap)
 	for c, b := range m {
@@ -212,7 +253,8 @@ func (m BalanceMap) Copy() (d BalanceMap) {
 	return d
 }
 
-// Assets converts balances into assets with the given prices
+// Assets 将余额转换为资产
+// 使用给定的价格将余额转换为资产对象，包含 USD 和 BTC 计价
 func (m BalanceMap) Assets(prices PriceMap, priceTime time.Time) asset.Map {
 	assets := make(asset.Map)
 
@@ -271,6 +313,8 @@ func (m BalanceMap) Assets(prices PriceMap, priceTime time.Time) asset.Map {
 	return assets
 }
 
+// Print 打印余额映射表
+// 输出所有非零余额的信息
 func (m BalanceMap) Print(log LogFunc) {
 	for _, balance := range m {
 		if balance.Net().IsZero() {
@@ -290,6 +334,8 @@ func (m BalanceMap) Print(log LogFunc) {
 	}
 }
 
+// SlackAttachment 返回余额映射表的 Slack 消息附件格式
+// 用于在 Slack 中展示余额信息
 func (m BalanceMap) SlackAttachment() slack.Attachment {
 	var fields []slack.AttachmentField
 
@@ -307,6 +353,8 @@ func (m BalanceMap) SlackAttachment() slack.Attachment {
 	}
 }
 
+// findUSDMarketPrice 查找货币的 USD 市场价格
+// 尝试多种交易对组合（如 BTCUSDT、BTCUSDC、BTCUSD、USDTBTC）来找到价格
 func findUSDMarketPrice(currency string, prices map[string]fixedpoint.Value) (string, fixedpoint.Value, bool) {
 	usdMarkets := []string{currency + "USDT", currency + "USDC", currency + "USD", "USDT" + currency}
 	for _, market := range usdMarkets {
@@ -317,7 +365,8 @@ func findUSDMarketPrice(currency string, prices map[string]fixedpoint.Value) (st
 	return "", fixedpoint.Zero, false
 }
 
-// Validate checks if the Balance fields are valid.
+// Validate 验证余额字段是否有效
+// 检查货币名称、余额不能为负数等，如果验证失败则返回错误
 func (b *Balance) Validate() error {
 	if b.Currency == "" {
 		return fmt.Errorf("currency is required")
